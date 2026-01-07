@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Bubble Shooter Multiplayer – Power Mode</title>
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    overflow: hidden;
+    background: radial-gradient(circle at bottom, #0a2a43, #021019);
+    height: 100vh;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+#game { position: relative; width: 100%; height: 100%; }
+
+/* SCOREBOARD */
+#scoreboard {
+    position: absolute;
+    top: 10px;
+    width: 100%;
+    display: flex;
+    justify-content: space-around;
+    font-size: 18px;
+    z-index: 10;
+}
+
+/* BOTTOM BAR */
+#bottomBar {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 90px;
+    background: rgba(0,0,0,0.35);
+}
+
+/* GUN */
+.gun {
+    position: absolute;
+    bottom: 25px;
+    width: 60px;
+    height: 30px;
+    border-radius: 6px;
+}
+
+.gun::after {
+    content: "";
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    width: 10px;
+    height: 20px;
+    transform: translateX(-50%);
+    border-radius: 3px;
+}
+
+#gun1 { background: linear-gradient(to right, #4fc3f7, #81d4fa); }
+#gun1::after { background: #b3e5fc; }
+
+#gun2 { background: linear-gradient(to right, #ff8a65, #ffab91); }
+#gun2::after { background: #ffccbc; }
+
+/* POWER BULLET */
+.bullet {
+    position: absolute;
+    width: 12px;          /* BIGGER BULLET */
+    height: 24px;
+    border-radius: 6px;
+    box-shadow: 0 0 10px currentColor;
+}
+
+/* BUBBLE */
+.bubble {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(circle at top left, rgba(255,255,255,0.9), rgba(255,255,255,0.2));
+    box-shadow: inset -5px -10px 15px rgba(255,255,255,0.3);
+}
+
+/* SPLASH */
+.splash {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    animation: splash 0.6s ease-out forwards;
+}
+
+@keyframes splash {
+    to {
+        transform: translate(var(--x), var(--y)) scale(0);
+        opacity: 0;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+    <div id="scoreboard">
+        <div>Player 1: <span id="score1">0</span></div>
+        <div>Player 2: <span id="score2">0</span></div>
+    </div>
+
+    <div id="bottomBar">
+        <div id="gun1" class="gun"></div>
+        <div id="gun2" class="gun"></div>
+    </div>
+</div>
+
+<script>
+const game = document.getElementById("game");
+const gun1 = document.getElementById("gun1");
+const gun2 = document.getElementById("gun2");
+const score1El = document.getElementById("score1");
+const score2El = document.getElementById("score2");
+
+let score1 = 0, score2 = 0;
+
+const bottomLimit = 90;
+const gunSpeed = 5;
+const bulletSpeed = 14;     // 🔥 FASTER BULLETS
+const piercePower = 3;      // 🔥 CAN HIT 3 BUBBLES
+
+let gun1X = innerWidth * 0.25;
+let gun2X = innerWidth * 0.65;
+
+gun1.style.left = gun1X + "px";
+gun2.style.left = gun2X + "px";
+
+const bullets = [];
+const bubbles = [];
+const keys = {};
+
+const colors = ["#00f2ff", "#00ff9d", "#ff4fd8", "#ffd500", "#7cff00"];
+
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+/* CREATE BUBBLES */
+function createBubble() {
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    const size = Math.random() * 35 + 25;
+    bubble.style.width = bubble.style.height = size + "px";
+    bubble.x = Math.random() * (innerWidth - size);
+    bubble.y = innerHeight - bottomLimit - size;
+    bubble.speed = Math.random() * 0.7 + 0.4;
+    bubble.style.left = bubble.x + "px";
+    bubble.style.top = bubble.y + "px";
+    game.appendChild(bubble);
+    bubbles.push(bubble);
+}
+
+/* SHOOT */
+function shoot(x, color, owner) {
+    const bullet = document.createElement("div");
+    bullet.className = "bullet";
+    bullet.style.background = color;
+    bullet.style.color = color;
+    bullet.x = x + 24;
+    bullet.y = innerHeight - bottomLimit - 20;
+    bullet.owner = owner;
+    bullet.power = piercePower;
+    bullet.style.left = bullet.x + "px";
+    bullet.style.top = bullet.y + "px";
+    game.appendChild(bullet);
+    bullets.push(bullet);
+}
+
+/* POP */
+function pop(x, y) {
+    for (let i = 0; i < 10; i++) {
+        const s = document.createElement("div");
+        s.className = "splash";
+        s.style.background = colors[Math.floor(Math.random() * colors.length)];
+        s.style.left = x + "px";
+        s.style.top = y + "px";
+        s.style.setProperty("--x", `${Math.random()*100-50}px`);
+        s.style.setProperty("--y", `${Math.random()*100-50}px`);
+        game.appendChild(s);
+        setTimeout(() => s.remove(), 600);
+    }
+}
+
+/* GAME LOOP */
+let cd1 = 0, cd2 = 0;
+
+function update() {
+    /* PLAYER 1 */
+    if (keys["ArrowLeft"]) gun1X = Math.max(0, gun1X - gunSpeed);
+    if (keys["ArrowRight"]) gun1X = Math.min(innerWidth - 60, gun1X + gunSpeed);
+    if (keys["Enter"] && cd1 <= 0) {
+        shoot(gun1X, "#4fc3f7", 1);
+        cd1 = 10;
+    }
+
+    /* PLAYER 2 */
+    if (keys["a"] || keys["A"]) gun2X = Math.max(0, gun2X - gunSpeed);
+    if (keys["d"] || keys["D"]) gun2X = Math.min(innerWidth - 60, gun2X + gunSpeed);
+    if ((keys["s"] || keys["S"]) && cd2 <= 0) {
+        shoot(gun2X, "#ff8a65", 2);
+        cd2 = 10;
+    }
+
+    cd1--; cd2--;
+
+    gun1.style.left = gun1X + "px";
+    gun2.style.left = gun2X + "px";
+
+    /* MOVE BULLETS */
+    bullets.forEach((b, bi) => {
+        b.y -= bulletSpeed;
+        b.style.top = b.y + "px";
+        if (b.y < 0 || b.power <= 0) {
+            b.remove();
+            bullets.splice(bi, 1);
+        }
+    });
+
+    /* MOVE BUBBLES */
+    bubbles.forEach((bb, i) => {
+        bb.y -= bb.speed;
+        bb.style.top = bb.y + "px";
+        if (bb.y + bb.offsetHeight < 0) {
+            bb.remove();
+            bubbles.splice(i, 1);
+        }
+    });
+
+    /* COLLISION */
+    bullets.forEach((b, bi) => {
+        bubbles.forEach((bb, i) => {
+            const r1 = b.getBoundingClientRect();
+            const r2 = bb.getBoundingClientRect();
+            if (
+                r1.left < r2.right &&
+                r1.right > r2.left &&
+                r1.top < r2.bottom &&
+                r1.bottom > r2.top
+            ) {
+                pop(r2.left, r2.top);
+                b.power--;
+                if (b.owner === 1) score1++;
+                if (b.owner === 2) score2++;
+                score1El.textContent = score1;
+                score2El.textContent = score2;
+                bb.remove();
+                bubbles.splice(i, 1);
+            }
+        });
+    });
+
+    requestAnimationFrame(update);
+}
+
+setInterval(createBubble, 650);
+update();
+</script>
+
+</body>
+</html>
